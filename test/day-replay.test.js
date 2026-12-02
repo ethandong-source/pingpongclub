@@ -21,7 +21,7 @@ test('day replay preserves earlier results and opening state, includes Chicago m
  assert.ok(after.matches[2].winnerChanges[0]<before.matches[2].winnerChanges[0]);
  assert.deepEqual(rebuild(after,{day:'2026-11-19'}),after);
  for(let i=1;i<after.matches.length;i++){
-  assert.equal(after.matches[i].ratingPolicyVersion,11);
+  assert.equal(after.matches[i].ratingPolicyVersion,12);
   for(const k of ['winnerName','loserName','winnerNames','loserNames','score','date','enteredBy'])assert.deepEqual(after.matches[i][k],before.matches[i][k]);
  }
  assert.deepEqual(after.players.map(p=>[p.wins,p.losses,p.doubles.wins,p.doubles.losses]),before.players.map(p=>[p.wins,p.losses,p.doubles.wins,p.doubles.losses]));

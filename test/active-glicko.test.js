@@ -77,22 +77,22 @@ test('new policy is versioned per match without changing stored metadata or hist
 });
 
 
-test('hard mismatch rule uses strictly over 200 and only favors the higher-rated winning side',()=>{
-  for(const margin of [201,400,1000]) for(const [w,l] of [[11,0],[11,9],[99,98]]) {
+test('hard mismatch rule uses strictly over 300 and only favors the higher-rated winning side',()=>{
+  for(const margin of [301,400,1000]) for(const [w,l] of [[11,0],[11,9],[99,98]]) {
     const x=r.preview(player('A',1000+margin),player('B'),date,opts(w,l));
     assert.equal(x.winnerChange,3);
     assert.equal(x.loserChange,0);
   }
-  for(const gap of [199,200]) {
+  for(const gap of [200,299,300]) {
     const x=r.preview(player('A',1000+gap),player('B'),date,opts(11,0));
-    assert.ok(x.winnerChange>1 && x.loserChange>0);
+    assert.ok(x.winnerChange>3 && x.loserChange>0);
   }
   const upset=r.preview(player('B'),player('A',1400),date,opts(11,9));
   assert.ok(upset.winnerChange>1 && upset.loserChange>0);
-  // Average gap is exactly 200 despite one individual gap being much larger.
-  const winners=[player('A',1500),player('B',900)],losers=[player('C'),player('D')];
+  // Average gap is exactly 300 despite one individual gap being much larger.
+  const winners=[player('A',1700),player('B',900)],losers=[player('C'),player('D')];
   const boundary=r.previewDoubles(winners,losers,date,opts(11,0));
-  assert.ok(boundary.winnerChanges.every(n=>n>1));
+  assert.ok(boundary.winnerChanges.some(n=>n>3));
   winners[1].elo=902;
   const above=r.previewDoubles(winners,losers,date,opts(11,0));
   assert.deepEqual(above.winnerChanges,[3,3]);
