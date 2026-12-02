@@ -6,6 +6,7 @@
   const {matchTeams} = ratings;
   function summarize(player, matches, type) {
     const allHistory = matches.flatMap((match,index) => {
+      if (match.status === "pending") return [];
       const teams = matchTeams(match);
       const side = teams.findIndex(team => team.includes(player.name));
       if (side < 0) return [];

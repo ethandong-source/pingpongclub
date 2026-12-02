@@ -3,6 +3,7 @@
 const ratings = require('./ratings');
 function rebuild(database, {day} = {}) {
   const db = structuredClone(database);
+  if (db.matches?.some(m=>m.status === "pending")) throw new Error("Review pending games before rebuilding ratings.");
   if (!Array.isArray(db.players) || !Array.isArray(db.matches)) throw new Error('Invalid club data.');
   const baseline = () => ({elo:1000,rd:350,lastRatedAt:null,wins:0,losses:0});
   const participants = new Map();

@@ -21,6 +21,7 @@ export function lock() {
   unlocked = false;
   try { sessionStorage.removeItem(sessionKey); } catch {}
 }
+function visible(data) { return {...data,matches:data.matches.filter(m=>m.status!=="pending"),pendingMatches:data.matches.filter(m=>m.status==="pending")}; }
 function read(snapshot) {
   if (!snapshot.exists()) throw new Error("Club data hasn’t been imported into the static site yet.");
   const {version, players, matches, ratingSystem, revision} = snapshot.data();
@@ -39,25 +40,28 @@ export function subscribe(onData,onError) {
   return onSnapshot(ref, snapshot => {
     let state;
     try { state = read(snapshot); } catch (error) { onError(error); return; }
-    onData(state);
+    onData(visible(state));
   }, onError);
 }
 export async function change(operation, payload, revision) {
-  if (!unlocked) throw new Error("Unlock the editor first.");
-  const {playerName,addPlayer,updatePlayer,deletePlayer,addMatch,undoMatch} = globalThis.ClubActions;
+  if (operation !== "submitMatch" && !unlocked) throw new Error("Unlock the editor first.");
+  const submissionId = operation === "submitMatch" ? crypto.randomUUID() : null;
+  const {playerName,addPlayer,updatePlayer,deletePlayer,undoMatch} = globalThis.ClubActions;
   return runTransaction(db, async tx => {
     const data = read(await tx.get(ref));
     if (data.revision !== revision) throw new Error("The club data changed. Check the updated roster or results and try again.");
     switch (operation) {
+      case "submitMatch": globalThis.MatchSubmissions.submit(data,payload,submissionId); break;
+      case "approveSubmission": globalThis.MatchSubmissions.approve(data,payload.id,{username:"Club editor"}); break;
+      case "rejectSubmission": globalThis.MatchSubmissions.reject(data,payload.id,{username:"Club editor"}); break;
       case "addPlayer": addPlayer(data,playerName(payload.name)); break;
       case "updatePlayer": updatePlayer(data,payload); break;
       case "deletePlayer": deletePlayer(data,playerName(payload.name)); break;
-      case "addMatch": addMatch(data,payload,{username:"Club editor"}); break;
       case "undoMatch": undoMatch(data); break;
       default: throw new Error("Unknown club operation.");
     }
     data.revision++;
     tx.set(ref,data);
-    return data;
+    return visible(data);
   });
 }

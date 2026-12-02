@@ -117,6 +117,7 @@
     return match.type === 'doubles' ? [match.winnerNames, match.loserNames] : [[match.winnerName], [match.loserName]];
   }
   function replay(database, options = database.ratingSystem || {}) {
+    if (database.matches?.some(m=>m.status === "pending")) throw new Error("Review pending games before replaying ratings.");
     if (isScoreSystem(options) || isScoreSystem(database.ratingSystem || {}) || database.matches?.some(m => m.ratingSystem === ACTIVE_SYSTEM)) throw new Error('Point-share ratings are forward-only. Do not replay historical matches.');
     const config = settings(options);
     if (!Array.isArray(database.players) || !Array.isArray(database.matches)) throw new Error('Database must contain players and matches arrays.');

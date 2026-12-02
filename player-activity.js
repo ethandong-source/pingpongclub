@@ -7,6 +7,7 @@
   function lastMatches(matches) {
     const dates = new Map();
     for (const match of matches) {
+      if (match.status === "pending") continue;
       const time = Date.parse(match.date);
       if (!Number.isFinite(time)) continue;
       const names = match.type === "doubles" ? [...(match.winnerNames || []), ...(match.loserNames || [])] : [match.winnerName, match.loserName];

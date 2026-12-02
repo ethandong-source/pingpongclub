@@ -4,6 +4,7 @@
 })(globalThis, function() {
   "use strict";
   function matchChange(match) {
+    if (match.status === "pending") return null;
     if (match.type === "doubles") {
       if (!Array.isArray(match.winnerChanges) || !Array.isArray(match.loserChanges) ||
           match.winnerChanges.length !== 2 || match.loserChanges.length !== 2 ||
@@ -19,6 +20,7 @@
     const months = new Map();
     let excluded = 0;
     for (const match of matches) {
+      if (match.status === "pending") continue;
       const time = Date.parse(match.date), change = matchChange(match);
       if (!Number.isFinite(time) || change === null) { excluded++; continue; }
       const month = new Date(time).toISOString().slice(0,7);

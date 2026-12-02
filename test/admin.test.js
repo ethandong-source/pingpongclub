@@ -143,7 +143,7 @@ test("Vercel uses the same admin authentication and name-based results", async t
   const server = http.createServer(require("../api/index.js")); server.listen(0, "127.0.0.1"); await once(server, "listening");
   t.after(() => new Promise(r => server.close(r))); await workflow(`http://127.0.0.1:${server.address().port}`);
 });
-test("frontend script parses, uses names and removes player signup and confirmation controls", async () => {
+test("frontend script parses, uses names and removes legacy signup controls", async () => {
   const html = await fs.readFile(path.join(__dirname, "..", "index.html"), "utf8");
   new vm.Script(html.match(/<script>([\s\S]*?)<\/script>/)[1]);
   assert.doesNotMatch(html, /signupForm|winnerId|loserId|requestId|p\.id|confirmMatch|setReporterRole|adminSettingsForm|Change admin login/);

@@ -93,13 +93,14 @@
     return { success: true, match };
   }
   function undoMatch(db) {
-    const match = db.matches.at(-1);
+    const index = db.matches.findLastIndex(m=>m.status!=="pending");
+    const match = db.matches[index];
     if (!match?.before) fail(409, "This legacy match has no saved prior ratings and cannot be safely undone.");
     const teams = matchTeams(match).map(team => team.map(name => db.players.find(p => p.name === name)));
     if (teams.flat().some(p => !p)) fail(409,"Match players are missing.");
     const snapshots = match.type === "doubles" ? [match.before.winners,match.before.losers] : [[match.before.winner],[match.before.loser]];
     teams.forEach((team,side) => team.forEach((p,i) => Object.assign(match.ratingPool === "doubles" ? ratingFor(p,"doubles") : p,snapshots[side][i])));
-    db.matches.pop();
+    db.matches.splice(index,1);
     return { success: true };
   }
   return {normalizeName, playerName, addPlayer, updatePlayer, deletePlayer, addMatch, undoMatch};
