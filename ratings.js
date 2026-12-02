@@ -10,7 +10,7 @@
   const ACTIVE_SYSTEM = 'active-score-glicko-1';
   // Permanent uncertainty floor and extra responsiveness are club policy,
   // not standard Glicko parameters. Never replay this policy over past results.
-  const ACTIVE_POLICY = Object.freeze({ name: ACTIVE_SYSTEM, version: 11, minimumRD: 250, responsiveness: 0.5, scoreWeight: 0.5, mismatchGap: 300, minimumWin: 3 });
+  const ACTIVE_POLICY = Object.freeze({ name: ACTIVE_SYSTEM, version: 12, minimumRD: 250, responsiveness: 1 / 3, scoreWeight: 0.5, mismatchGap: 300, minimumWin: 3 });
   function forNewMatch(options = {}) {
     return [SCORE_SYSTEM, ACTIVE_SYSTEM].includes(options.name) ? { ...options, ...ACTIVE_POLICY } : options;
   }
@@ -117,6 +117,7 @@
     return match.type === 'doubles' ? [match.winnerNames, match.loserNames] : [[match.winnerName], [match.loserName]];
   }
   function replay(database, options = database.ratingSystem || {}) {
+    if (database.matches?.some(m=>m.status === "pending")) throw new Error("Review pending games before replaying ratings.");
     if (isScoreSystem(options) || isScoreSystem(database.ratingSystem || {}) || database.matches?.some(m => m.ratingSystem === ACTIVE_SYSTEM)) throw new Error('Point-share ratings are forward-only. Do not replay historical matches.');
     const config = settings(options);
     if (!Array.isArray(database.players) || !Array.isArray(database.matches)) throw new Error('Database must contain players and matches arrays.');
@@ -170,8 +171,13 @@
     result.ratingSystem = { name: 'glicko-1', version: 2, ratingRounding: 'nearest-integer-per-match', startingRating: config.startingRating, initialRD: config.initialRD, inactivityRDPerDay: config.inactivityRDPerDay };
     return { database: result, appliedMatches: official.length, pendingMatches: result.matches.length - official.length };
   }
+  // Migrated players keep singles at the root and a fully independent doubles pool.
+  // Legacy documents retain their shared pool until the explicit replay is applied.
+  function ratingFor(player, type = 'singles') {
+    return type === 'doubles' && player.doubles ? player.doubles : player;
+  }
   function formatChange(delta) {
     return delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : '0';
   }
-  return { DEFAULTS, SCORE_SYSTEM, ACTIVE_SYSTEM, ACTIVE_POLICY, forNewMatch, settings, expectedScore, updateRating, beforeMatch, preview, previewDoubles, matchTeams, replay, formatChange };
+  return { ratingFor, DEFAULTS, SCORE_SYSTEM, ACTIVE_SYSTEM, ACTIVE_POLICY, forNewMatch, settings, expectedScore, updateRating, beforeMatch, preview, previewDoubles, matchTeams, replay, formatChange };
 });
