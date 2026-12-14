@@ -13,6 +13,18 @@ service cloud.firestore {
         && request.resource.data.revision is int
         && request.resource.data.revision == resource.data.revision + 1;
     }
+    // Like the existing editor, these controls are not authentication: writes are public.
+    match /clubPublic/carroll-tournament {
+      allow get: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(['version','revision','seeds','games'])
+        && request.resource.data.keys().hasAll(['version','revision','seeds','games'])
+        && request.resource.data.version == 1
+        && request.resource.data.seeds is list && request.resource.data.seeds.size() == 32
+        && request.resource.data.games is list && request.resource.data.games.size() == 31
+        && request.resource.data.revision is int
+        && ((resource == null && request.resource.data.revision == 1) ||
+            (resource != null && request.resource.data.revision == resource.data.revision + 1));
+    }
     // Create the public document once with an admin SDK import. No public collection lists or deletes.
     match /{document=**} {
       allow read, write: if false;

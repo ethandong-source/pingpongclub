@@ -53,6 +53,7 @@ main{position:relative;z-index:1;max-width:none;background:var(--paper);padding:
 
 .leaderboard-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:20px}.leaderboard-footer p{margin:0;color:var(--muted);font-size:15px}
 </style>
+<link rel="stylesheet" href="/tournament.css">
 </head>
 
 <body class="home-view">
@@ -310,8 +311,12 @@ main{position:relative;z-index:1;max-width:none;background:var(--paper);padding:
   </section>
 
   <section id="tournament" class="section">
-    <div class="card">
-      <p>Tournamnet is here! Wednesday Decemper 14th. During exemption time.</p>
+    <div class="tournament-arena">
+      <div class="tournament-hero"><span class="tournament-kicker">⚡ CARROLL PING PONG CLUB ⚡</span><h2>THE <em>TOURNAMENT</em></h2><p>32 PLAYERS &nbsp; / &nbsp; ONE CHAMPION</p><div class="tournament-event">Wednesday December 14th · During exemption time</div><div id="tournamentChampion" class="champion">🏆 The champion awaits</div></div>
+      <p id="tournamentStatus" class="tournament-status" role="status" aria-live="polite"></p>
+      <details id="tournamentSetup" class="tournament-setup" hidden><summary>⚡ Set up players</summary><form id="tournamentSeedForm"><label for="tournamentSeeds">Enter up to 32 names, one per line, in bracket order. Adjacent names play each other.</label><textarea id="tournamentSeeds" rows="10" spellcheck="false" placeholder="Player 1&#10;Player 2&#10;Player 3&#10;Player 4"></textarea><p>Empty slots stay undecided; byes are not advanced automatically. Changing names clears affected results.</p><button class="bracket-save" type="submit">Save players</button></form></details>
+      <div class="bracket-top"><div><span class="tournament-kicker">THE ROAD TO GLORY</span><h2>THE BRACKET</h2></div><p>Scroll sideways to explore →</p></div>
+      <div class="bracket-scroll"><div id="bracket" class="bracket"></div></div><p class="tournament-note">Tournament scores are separate from club ratings and match history.</p>
     </div>
   </section>
 
@@ -337,6 +342,8 @@ main{position:relative;z-index:1;max-width:none;background:var(--paper);padding:
 <script src="/player-picker.js"></script>
 <script src="/rating-tracker.js"></script>
 <script src="/player-activity.js"></script>
+<script src="/tournament.js"></script>
+<script src="/tournament-ui.js"></script>
 <script>
 "use strict";
 let clubState = { players: [], matches: [], pendingMatches: [] };
@@ -520,6 +527,7 @@ function setStat(id, value, animate) {
   state.frame = requestAnimationFrame(tick);
 }
 function render(animateStats = false) {
+  TournamentUI.setEditor(!!admin);
   const players = activePlayers();
   setStat("statPlayers",players.length,animateStats);
   setStat("statMatches",clubState.matches.length,animateStats);
@@ -555,6 +563,7 @@ async function connectClub() {
     cloud = await import("/static-club.mjs");
     admin = cloud.editorOpen() ? {username:"Club editor"} : null;
     render();
+    TournamentUI.connect(cloud);
     cloud.subscribe(applyState, error => message(error.code === "permission-denied" ? "The club data isn’t available. Check the static site’s Firestore rules." : error.message,true));
   } catch { message("Could not connect to the club data. Refresh to try again.",true); }
 }

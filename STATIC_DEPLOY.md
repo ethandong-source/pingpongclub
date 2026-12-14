@@ -44,3 +44,14 @@ Use the default Firestore database unless you configured another one. For a name
 Render serves only `dist/`. Node runs the build command; there is no server or start command at runtime. Verify the standings, a player profile, and the editor on the new URL before sharing it. Render assigns a separate URL for the static site; this branch does not transfer the old `onrender.com` hostname.
 
 References: [Firebase web setup](https://firebase.google.com/docs/web/setup) and [Render static sites](https://render.com/docs/static-sites).
+
+## Tournament storage
+
+The tournament uses a separate public Firestore document, `clubPublic/carroll-tournament`.
+Before using the bracket, deploy the updated `firestore.static.rules` to the same
+database (merge the tournament rule with any other existing rules first). Without
+this step the bracket will show a permissions error and cannot save. As with the
+existing static editor, the editor password is only a browser UI lock, **not
+security**: anyone can write to this public tournament document directly. Use
+Firebase Authentication and server-enforced authorization before relying on it for
+protected administration. Bracket results do not affect club ratings.
