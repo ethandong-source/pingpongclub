@@ -65,3 +65,22 @@ export async function change(operation, payload, revision) {
     return visible(data);
   });
 }
+
+// Separate shared bracket; this does not change club ratings or match history.
+const tournamentRef = doc(db, "clubPublic", "carroll-tournament");
+export function subscribeTournament(onData,onError) {
+  return onSnapshot(tournamentRef, snapshot => {
+    const data = snapshot.exists() ? snapshot.data() : globalThis.Tournament.empty();
+    if (data.version !== 1 || !Number.isSafeInteger(data.revision) || !Array.isArray(data.seeds) || data.seeds.length !== 32 || !Array.isArray(data.games) || data.games.length !== 31) { onError(new Error("Invalid tournament data.")); return; }
+    onData(data);
+  }, onError);
+}
+export async function saveTournament(next, revision) {
+  if (!unlocked) throw new Error("Unlock the editor first.");
+  return runTransaction(db, async tx => {
+    const snapshot = await tx.get(tournamentRef);
+    const current = snapshot.exists() ? snapshot.data().revision : 0;
+    if (current !== revision) throw new Error("The bracket changed elsewhere. Review the latest version and try again.");
+    tx.set(tournamentRef,{...next,revision:current+1});
+  });
+}
