@@ -18,7 +18,7 @@
     if(new Set(used).size!==used.length)throw Error('Each player can only appear once.');
     const next=clone(state);
     clean.forEach((n,i)=>{if(n!==next.seeds[i])resetFrom(next,0,Math.floor(i/2));});
-    next.seeds=clean;return next;
+    next.seeds=clean;return state.games.some(g=>g.bye) ? applyByes(next,false) : next;
   }
   function validateScore(a,b,final){
     const target=final?21:11, high=Math.max(a,b), low=Math.min(a,b);
@@ -32,7 +32,7 @@
     if(!pair.includes(winner)||winner!==(scoreA>scoreB?pair[0]:pair[1]))throw Error('The advancing player must have the higher score.');
     const next=clone(state), old=next.games[offsets[round]+index];
     if(old.winner!==winner && round<4)resetFrom(next,round+1,Math.floor(index/2));
-    next.games[offsets[round]+index]={winner,scoreA,scoreB};return next;
+    next.games[offsets[round]+index]={winner,scoreA,scoreB};return state.games.some(g=>g.bye) ? applyByes(next,false) : next;
   }
   const doubleCounts=[8,4,2,1], doubleOffsets=[0,8,12,14];
   const blankGame=()=>({winner:'',scoreA:null,scoreB:null});
@@ -58,7 +58,7 @@
     if(first && (first.toLowerCase()===second.toLowerCase()||names.includes(first.toLowerCase())||names.includes(second.toLowerCase())))throw Error('A player can only join one doubles team.');
     const old=next.doubles.teams[index];
     if(old.first!==first||old.second!==second)resetDouble(next.doubles,0,Math.floor(index/2));
-    next.doubles.teams[index]={first,second};return next;
+    next.doubles.teams[index]={first,second};return state.doubles?.games.some(g=>g.bye) ? applyByes(next,true) : next;
   }
   function setDoubleResult(state,round,index,scoreA,scoreB,winner){
     if(!Number.isInteger(round)||round<0||round>=4||!Number.isInteger(index)||index<0||index>=doubleCounts[round])throw Error('Invalid match.');
@@ -68,14 +68,46 @@
     if(!pair.includes(winner)||winner!==(scoreA>scoreB?pair[0]:pair[1]))throw Error('The advancing team must have the higher score.');
     const next=upgrade(state), old=next.doubles.games[doubleOffsets[round]+index];
     if(old.winner!==winner&&round<3)resetDouble(next.doubles,round+1,Math.floor(index/2));
-    next.doubles.games[doubleOffsets[round]+index]={winner,scoreA,scoreB};return next;
+    next.doubles.games[doubleOffsets[round]+index]={winner,scoreA,scoreB};return state.doubles?.games.some(g=>g.bye) ? applyByes(next,true) : next;
   }
   function clearResult(state,round,index,doubles=false){
     const cs=doubles?doubleCounts:counts;
     if(!Number.isInteger(round)||round<0||round>=cs.length||!Number.isInteger(index)||index<0||index>=cs[round])throw Error('Invalid match.');
     const next=upgrade(state);
     if(doubles)resetDouble(next.doubles,round,index);else resetFrom(next,round,index);
+    const previous=doubles?state.doubles?.games:state.games;
+    return previous?.some(g=>g.bye) ? applyByes(next,doubles) : next;
+  }
+  // Explicitly finalize empty starting slots as byes; unfinished matches are never byes.
+  // A final cannot be won by a bye. No match score or margin bonus is invented.
+  function applyByes(state,doubles=false){
+    const next=upgrade(state), games=doubles?next.doubles.games:next.games, cs=doubles?doubleCounts:counts, os=doubles?doubleOffsets:offsets;
+    const reset=(r,i)=>doubles?resetDouble(next.doubles,r,i):resetFrom(next,r,i);
+    for(let r=0;r<cs.length-1;r++)for(let i=0;i<cs[r];i++){
+      const game=games[os[r]+i], pair=doubles?doublePlayers(next,r,i):players(next,r,i);
+      const ready=r===0 || [games[os[r-1]+2*i],games[os[r-1]+2*i+1]].every(g=>g.bye || !!g.winner);
+      if(ready && (!pair[0] || !pair[1])){
+        const winner=pair[0]||pair[1]||'';
+        if(!game.bye || game.winner!==winner){reset(r,i);games[os[r]+i]={winner,scoreA:null,scoreB:null,bye:true};}
+      } else if(game.bye) reset(r,i);
+    }
     return next;
+  }
+  function matchBreakdown(state,playerName){
+    const name=String(playerName).trim().toLowerCase(),d=upgrade(state).doubles, lines=[];
+    const roundNames=['Round of 32','Round of 16','Quarterfinal','Semifinal','Final'];
+    counts.forEach((count,r)=>{for(let i=0;i<count;i++){
+      const game=state.games[offsets[r]+i];if(!game.winner || game.winner.toLowerCase()!==name)continue;
+      const points=!game.bye && r<4 && Number.isFinite(game.scoreA) && Number.isFinite(game.scoreB)?Math.abs(game.scoreA-game.scoreB):0;
+      lines.push({event:'Singles',round:roundNames[r],match:i+1,bye:!!game.bye,score:game.bye?'Bye':`${game.scoreA}–${game.scoreB}`,points});
+    }});
+    doubleCounts.forEach((count,r)=>{for(let i=0;i<count;i++){
+      const game=d.games[doubleOffsets[r]+i],team=game.winner!==''?d.teams[Number(game.winner)]:null;
+      if(!team || ![team.first,team.second].some(n=>n.trim().toLowerCase()===name))continue;
+      const points=!game.bye && r<3 && Number.isFinite(game.scoreA) && Number.isFinite(game.scoreB)?Math.abs(game.scoreA-game.scoreB):0;
+      lines.push({event:'Doubles',round:roundNames[r+1],match:i+1,bye:!!game.bye,score:game.bye?'Bye':`${game.scoreA}–${game.scoreB}`,points});
+    }});
+    return lines;
   }
   // Bracket placement is based on the round reached, never cumulative.
   const singlesPoints=[5,10,15,30,35,50], doublesPoints=[10,15,30,35,50];
@@ -97,5 +129,5 @@
     }});
     return [...rows.values()].map(row=>({...row,total:row.singles+row.doubles+row.singlesBonus+row.doublesBonus})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   }
-  return {empty,players,setSeeds,setResult,counts,offsets,upgrade,teamName,doublePlayers,setTeam,setDoubleResult,doubleCounts,doubleOffsets,leaderboard,singlesPoints,doublesPoints,clearResult};
+  return {empty,players,setSeeds,setResult,counts,offsets,upgrade,teamName,doublePlayers,setTeam,setDoubleResult,doubleCounts,doubleOffsets,leaderboard,singlesPoints,doublesPoints,clearResult,applyByes,matchBreakdown};
 });
