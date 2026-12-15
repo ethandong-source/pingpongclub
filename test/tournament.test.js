@@ -9,10 +9,10 @@ test('32 seeds, scores, winner advance and corrections clear dependent matches o
 test('validates participants and scores, and preserves results for unchanged winner',()=>{
  let s=t.setSeeds(t.empty(),['A','B',...Array(30).fill('')]);
  assert.throws(()=>t.setSeeds(s,['A','a',...Array(30).fill('')]),/once/);
- assert.throws(()=>t.setResult(s,0,0,11,11,'A'),/different scores/);
+ assert.throws(()=>t.setResult(s,0,0,11,11,'A'),/Play to 11/);
  assert.throws(()=>t.setResult(s,0,0,11,5,'B'),/higher score/);
  assert.throws(()=>t.setResult(s,1,0,11,5,'A'),/Both players/);
- s=t.setResult(s,0,0,11,5,'A'); assert.equal(t.setResult(s,0,0,12,5,'A').games[0].scoreA,12);
+ s=t.setResult(s,0,0,11,5,'A'); assert.equal(t.setResult(s,0,0,11,4,'A').games[0].scoreB,4);
  s=t.setSeeds(s,['C','B',...Array(30).fill('')]);assert.equal(s.games[0].winner,'');
 });
 test('doubles bracket advances teams, preserves singles and clears dependent games',()=>{
@@ -39,9 +39,11 @@ test('combined standings award highest round only, equal doubles points, and cor
  for(let i=0;i<4;i++)s=t.setDoubleResult(s,0,i,11,1,String(i*2));
  s=t.setDoubleResult(s,1,0,11,1,'0');s=t.setDoubleResult(s,1,1,11,1,'4');s=t.setDoubleResult(s,2,0,11,1,'0');
  let rows=t.leaderboard(s),a=rows.find(x=>x.name==='A'),b=rows.find(x=>x.name==='B');
- assert.deepEqual([a.singles,a.doubles,a.total],[0,20,20]);
- assert.deepEqual([b.singles,b.doubles,b.total],[20,10,30]);
- assert.equal(rows.find(x=>x.name==='D1').doubles,20);
+ assert.deepEqual([a.singles,a.doubles,a.total],[5,35,70]);
+ assert.deepEqual([b.singles,b.doubles,b.total],[30,30,111]);
+ assert.equal(rows.find(x=>x.name==='D1').doubles,35);
+ assert.equal(a.doublesBonus,30);assert.equal(b.singlesBonus,31);assert.equal(b.doublesBonus,20);
+ assert.equal(rows.find(x=>x.name==='D1').doublesBonus,30);
  assert.ok(rows.every((x,i)=>!i||rows[i-1].total>=x.total));
 });
 test('semifinals in both events earns more than doubles finalist with no singles win',()=>{
@@ -52,4 +54,28 @@ test('semifinals in both events earns more than doubles finalist with no singles
 test('legacy tournament data is upgraded without changing singles or its revision',()=>{
  const old=t.empty();old.seeds[0]='Alice';old.games[0].winner='Alice';old.revision=4;
  const upgraded=t.upgrade(old);assert.deepEqual(upgraded.seeds,old.seeds);assert.deepEqual(upgraded.games,old.games);assert.equal(upgraded.revision,4);assert.equal(upgraded.doubles.teams.length,16);assert.equal(upgraded.doubles.games.length,15);assert.equal(old.doubles,undefined);
+});
+test('score rules enforce 11 or 21 and deuce; clearing results removes downstream points',()=>{
+ let s=t.empty();s=t.setSeeds(s,['A','B','C','D',...Array(28).fill('')]);
+ for(const [a,b] of [[10,8],[11,10],[12,5],[21,9]])assert.throws(()=>t.setResult(s,0,0,a,b,'A'),/Play to 11/);
+ s=t.setResult(s,0,0,11,7,'A');s=t.setResult(s,0,1,12,10,'C');s=t.setResult(s,1,0,11,3,'A');
+ let a=t.leaderboard(s).find(x=>x.name==='A');assert.deepEqual([a.singles,a.singlesBonus],[15,12]);
+ const changed=t.setResult(s,0,0,11,9,'A');assert.equal(changed.games[16].winner,'A');assert.equal(t.leaderboard(changed).find(x=>x.name==='A').singlesBonus,10);
+ const cleared=t.clearResult(s,0,0);assert.equal(cleared.games[0].winner,'');assert.equal(cleared.games[16].winner,'');assert.deepEqual([t.leaderboard(cleared).find(x=>x.name==='A').singles,t.leaderboard(cleared).find(x=>x.name==='A').singlesBonus],[5,0]);
+ const doubles=t.setTeam(t.empty(),0,'A','B');assert.equal(t.clearResult(doubles,0,0,true).doubles.teams[0].first,'A');
+});
+test('singles and doubles final scores are to 21 and produce no margin bonus',()=>{
+ let s=t.upgrade(t.empty());
+ // Provide valid finalists from previous rounds, without affecting unrelated results.
+ s.seeds[0]='A';s.seeds[1]='B';s.games[28]={winner:'A',scoreA:11,scoreB:9};s.games[29]={winner:'B',scoreA:11,scoreB:9};
+ assert.throws(()=>t.setResult(s,4,0,11,9,'A'),/Play to 21/);
+ s=t.setResult(s,4,0,21,3,'A');assert.equal(t.leaderboard(s).find(x=>x.name==='A').singles,50);assert.equal(t.leaderboard(s).find(x=>x.name==='A').singlesBonus,2);
+ s=t.setTeam(s,0,'D','E');s=t.setTeam(s,1,'F','G');s.doubles.games[12]={winner:'0',scoreA:11,scoreB:9};s.doubles.games[13]={winner:'1',scoreA:11,scoreB:9};
+ assert.throws(()=>t.setDoubleResult(s,3,0,11,9,'0'),/Play to 21/);
+ s=t.setDoubleResult(s,3,0,22,20,'0');for(const name of ['D','E']){const row=t.leaderboard(s).find(x=>x.name===name);assert.equal(row.doubles,50);assert.equal(row.doublesBonus,2);}
+});
+test('removing an entrant or team clears downstream results and recalculates points',()=>{
+ let s=t.setSeeds(t.empty(),['A','B',...Array(30).fill('')]);s=t.setResult(s,0,0,11,7,'A');
+ s=t.setSeeds(s,['','B',...Array(30).fill('')]);assert.equal(s.games[0].winner,'');assert.ok(!t.leaderboard(s).some(x=>x.name==='A'));
+ s=t.setTeam(s,0,'C','D');s=t.setTeam(s,1,'E','F');s=t.setDoubleResult(s,0,0,11,7,'0');s=t.setTeam(s,0,'','');assert.equal(s.doubles.games[0].winner,'');assert.ok(!t.leaderboard(s).some(x=>x.name==='C'));
 });
