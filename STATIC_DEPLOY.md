@@ -55,3 +55,11 @@ existing static editor, the editor password is only a browser UI lock, **not
 security**: anyone can write to this public tournament document directly. Use
 Firebase Authentication and server-enforced authorization before relying on it for
 protected administration. Bracket results do not affect club ratings.
+
+The singles/doubles tournament update adds an optional `doubles` field to that
+same document. Deploy the latest tournament rules before saving from the updated
+site; the earlier tournament-only rules reject the new field. Existing singles
+entries and scores are read as-is. Changes remain subject to the public-write
+security warning above. The leaderboard uses each player's highest round reached
+per event: singles 0/5/10/20/35/60, doubles 0/5/10/20/35, from first round
+through champion. Tournament scores never update club Elo.

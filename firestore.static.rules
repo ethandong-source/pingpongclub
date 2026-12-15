@@ -16,11 +16,17 @@ service cloud.firestore {
     // Like the existing editor, these controls are not authentication: writes are public.
     match /clubPublic/carroll-tournament {
       allow get: if true;
-      allow create, update: if request.resource.data.keys().hasOnly(['version','revision','seeds','games'])
+      allow create, update: if request.resource.data.keys().hasOnly(['version','revision','seeds','games','doubles'])
         && request.resource.data.keys().hasAll(['version','revision','seeds','games'])
         && request.resource.data.version == 1
         && request.resource.data.seeds is list && request.resource.data.seeds.size() == 32
         && request.resource.data.games is list && request.resource.data.games.size() == 31
+        && (!('doubles' in request.resource.data) ||
+            (request.resource.data.doubles is map
+             && request.resource.data.doubles.keys().hasOnly(['teams','games'])
+             && request.resource.data.doubles.keys().hasAll(['teams','games'])
+             && request.resource.data.doubles.teams is list && request.resource.data.doubles.teams.size() == 16
+             && request.resource.data.doubles.games is list && request.resource.data.doubles.games.size() == 15))
         && request.resource.data.revision is int
         && ((resource == null && request.resource.data.revision == 1) ||
             (resource != null && request.resource.data.revision == resource.data.revision + 1));

@@ -72,7 +72,8 @@ export function subscribeTournament(onData,onError) {
   return onSnapshot(tournamentRef, snapshot => {
     const data = snapshot.exists() ? snapshot.data() : globalThis.Tournament.empty();
     if (data.version !== 1 || !Number.isSafeInteger(data.revision) || !Array.isArray(data.seeds) || data.seeds.length !== 32 || !Array.isArray(data.games) || data.games.length !== 31) { onError(new Error("Invalid tournament data.")); return; }
-    onData(data);
+    if (data.doubles && (!Array.isArray(data.doubles.teams) || data.doubles.teams.length !== 16 || !Array.isArray(data.doubles.games) || data.doubles.games.length !== 15)) { onError(new Error("Invalid doubles bracket data.")); return; }
+    onData(globalThis.Tournament.upgrade(data));
   }, onError);
 }
 export async function saveTournament(next, revision) {
