@@ -15,11 +15,11 @@
     el('bracket').innerHTML=counts.map((count,round)=>{const roundName=roundNames[round+(doubles?1:0)];return `<section class="bracket-round"><h3>${roundName}</h3><div class="bracket-games">${Array.from({length:count},(_,i)=>{
       const pair=doubles?Tournament.doublePlayers(state,round,i):Tournament.players(state,round,i), game=games[offsets[round]+i], ready=pair.every(Boolean), disabled=!editing||!ready||saving;
       const row=(id,score,side)=>{const display=name(id), slot=i*2+(side==='B'?1:0);const label=round===0&&editing?`<button type="button" class="seed-button" data-seed="${slot}" aria-label="Edit ${doubles?'team':'player'} ${slot+1}">${esc(display||'+ Add '+(doubles?'team':'player'))} <span aria-hidden="true">✎</span></button>`:`<span title="${esc(display||'To be decided')}">${esc(display||'To be decided')}</span>`;
-        return `<div class="bracket-player ${display && game.winner===id?'winner':''}">${label}<input aria-label="${esc(roundName)} match ${i+1}, ${side} score" name="score${side}" type="number" min="0" max="99" step="1" value="${score??''}" ${disabled?'disabled':''}></div>`;};
-      return `<form class="bracket-game" data-round="${round}" data-index="${i}"><div class="game-label">MATCH ${i+1}</div>${row(pair[0],game.scoreA,'A')}${row(pair[1],game.scoreB,'B')}${editing?`<label class="advance-label">Advance <select name="winner" aria-label="Choose who advances" ${disabled?'disabled':''}><option value="">Choose winner</option>${pair.map(id=>id?`<option value="${esc(id)}" ${game.winner===id?'selected':''}>${esc(name(id))}</option>`:'').join('')}</select></label><button class="bracket-save" ${disabled?'disabled':''}>Save result</button>`:''}</form>`;
+        return `<div class="bracket-player ${display && game.winner===id?'winner':''}">${label}${round===0&&editing&&display?`<button type="button" class="seed-remove" data-remove-seed="${slot}" aria-label="Remove ${esc(display)}">×</button>`:""}<input aria-label="${esc(roundName)} match ${i+1}, ${side} score" name="score${side}" type="number" min="0" max="99" step="1" value="${score??''}" ${disabled?'disabled':''}></div>`;};
+      return `<form class="bracket-game" data-round="${round}" data-index="${i}"><div class="game-label">MATCH ${i+1}</div>${row(pair[0],game.scoreA,'A')}${row(pair[1],game.scoreB,'B')}${editing?`<label class="advance-label">Advance <select name="winner" aria-label="Choose who advances" ${disabled?'disabled':''}><option value="">Choose winner</option>${pair.map(id=>id?`<option value="${esc(id)}" ${game.winner===id?'selected':''}>${esc(name(id))}</option>`:'').join('')}</select></label><button class="bracket-save" ${disabled?'disabled':''}>${game.winner?"Update result":"Save result"}</button>${game.winner?` <button type="button" class="clear-game" data-clear="${round}:${i}">Clear result</button>`:""}`:''}</form>`;
     }).join('')}</div></section>`;}).join('');
     const rows=Tournament.leaderboard(state);let last=null,rank=0;
-    el('tournamentLeaderboard').innerHTML=rows.map((row,i)=>{if(row.total!==last)rank=i+1;last=row.total;return `<tr><td>${rank}</td><td>${esc(row.name)}</td><td>${row.singles}</td><td>${row.doubles}</td><td>${row.total}</td></tr>`;}).join('')||'<tr><td colspan="5">Players will appear here when added to a bracket.</td></tr>';
+    el('tournamentLeaderboard').innerHTML=rows.map((row,i)=>{if(row.total!==last)rank=i+1;last=row.total;return `<tr><td>${rank}</td><td>${esc(row.name)}</td><td>${row.singles} + ${row.singlesBonus}</td><td>${row.doubles} + ${row.doublesBonus}</td><td>${row.total}</td></tr>`;}).join('')||'<tr><td colspan="5">Players will appear here when added to a bracket.</td></tr>';
   }
   async function save(next){
     saving=true;error='';render();
@@ -28,7 +28,12 @@
     finally{saving=false;render();}
   }
   document.querySelectorAll('[data-tournament-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.tournamentMode;error='';render();});
-  el('bracket').onclick=e=>{const button=e.target.closest('[data-seed]');if(!button||!editing||saving)return;const slot=Number(button.dataset.seed);try{
+  el('bracket').onclick=e=>{
+    const clear=e.target.closest('[data-clear]');
+    if(clear && editing && !saving){const [round,index]=clear.dataset.clear.split(':').map(Number);if(confirm('Clear this result? Any affected later-round results will also be cleared.'))save(Tournament.clearResult(state,round,index,mode==='doubles'));return;}
+    const remove=e.target.closest('[data-remove-seed]');
+    if(remove && editing && !saving){const slot=Number(remove.dataset.removeSeed);if(!confirm('Remove this entry? Its match and any affected later-round results will be cleared.'))return;try{let next;if(mode==='doubles')next=Tournament.setTeam(state,slot,'','');else {const seeds=state.seeds.slice();seeds[slot]='';next=Tournament.setSeeds(state,seeds);}save(next);}catch(err){error=err.message;render();}return;}
+    const button=e.target.closest('[data-seed]');if(!button||!editing||saving)return;const slot=Number(button.dataset.seed);try{
     let next;
     if(mode==='singles'){
       const input=prompt(`Player ${slot+1} name (leave blank to clear):`,state.seeds[slot]);if(input===null)return;

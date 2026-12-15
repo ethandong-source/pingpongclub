@@ -61,5 +61,9 @@ same document. Deploy the latest tournament rules before saving from the updated
 site; the earlier tournament-only rules reject the new field. Existing singles
 entries and scores are read as-is. Changes remain subject to the public-write
 security warning above. The leaderboard uses each player's highest round reached
-per event: singles 0/5/10/20/35/60, doubles 0/5/10/20/35, from first round
-through champion. Tournament scores never update club Elo.
+per event: round of 32 5, round of 16 10, quarterfinals 15, semifinals 30,
+finalist 35, champion 50. Doubles starts in the round of 16. Winning margins
+are added for each non-final victory; both doubles partners receive the bonus.
+Finals are played to 21; all other matches are played to 11, winning by two.
+Existing tournament results remain stored and the leaderboard recalculates from
+them. Tournament scores never update club Elo.

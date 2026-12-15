@@ -20,11 +20,15 @@
     clean.forEach((n,i)=>{if(n!==next.seeds[i])resetFrom(next,0,Math.floor(i/2));});
     next.seeds=clean;return next;
   }
+  function validateScore(a,b,final){
+    const target=final?21:11, high=Math.max(a,b), low=Math.min(a,b);
+    if(!Number.isInteger(a)||!Number.isInteger(b)||low<0||high>99||high<target||high-low<2||(high>target&&high-low!==2)) throw Error(`Play to ${target}, win by 2 (scores 0–99).`);
+  }
   function setResult(state,round,index,scoreA,scoreB,winner){
     if(!Number.isInteger(round)||round<0||round>4||!Number.isInteger(index)||index<0||index>=counts[round])throw Error('Invalid match.');
     const pair=players(state,round,index);
     if(!pair[0]||!pair[1])throw Error('Both players must be known before saving a result.');
-    if(!Number.isInteger(scoreA)||!Number.isInteger(scoreB)||scoreA<0||scoreB<0||scoreA>99||scoreB>99||scoreA===scoreB)throw Error('Enter two different scores from 0 to 99.');
+    validateScore(scoreA,scoreB,round===4);
     if(!pair.includes(winner)||winner!==(scoreA>scoreB?pair[0]:pair[1]))throw Error('The advancing player must have the higher score.');
     const next=clone(state), old=next.games[offsets[round]+index];
     if(old.winner!==winner && round<4)resetFrom(next,round+1,Math.floor(index/2));
@@ -60,22 +64,38 @@
     if(!Number.isInteger(round)||round<0||round>=4||!Number.isInteger(index)||index<0||index>=doubleCounts[round])throw Error('Invalid match.');
     const pair=doublePlayers(state,round,index);
     if(!pair.every(Boolean))throw Error('Both teams must be known before saving a result.');
-    if(!Number.isInteger(scoreA)||!Number.isInteger(scoreB)||scoreA<0||scoreB<0||scoreA>99||scoreB>99||scoreA===scoreB)throw Error('Enter two different scores from 0 to 99.');
+    validateScore(scoreA,scoreB,round===3);
     if(!pair.includes(winner)||winner!==(scoreA>scoreB?pair[0]:pair[1]))throw Error('The advancing team must have the higher score.');
     const next=upgrade(state), old=next.doubles.games[doubleOffsets[round]+index];
     if(old.winner!==winner&&round<3)resetDouble(next.doubles,round+1,Math.floor(index/2));
     next.doubles.games[doubleOffsets[round]+index]={winner,scoreA,scoreB};return next;
   }
-  // Highest round reached is awarded once per event, not added for every win.
-  const singlesPoints=[0,5,10,20,35,60], doublesPoints=[0,5,10,20,35];
+  function clearResult(state,round,index,doubles=false){
+    const cs=doubles?doubleCounts:counts;
+    if(!Number.isInteger(round)||round<0||round>=cs.length||!Number.isInteger(index)||index<0||index>=cs[round])throw Error('Invalid match.');
+    const next=upgrade(state);
+    if(doubles)resetDouble(next.doubles,round,index);else resetFrom(next,round,index);
+    return next;
+  }
+  // Bracket placement is based on the round reached, never cumulative.
+  const singlesPoints=[5,10,15,30,35,50], doublesPoints=[10,15,30,35,50];
   function leaderboard(state){
     const d=upgrade(state).doubles, rows=new Map();
-    function add(name,event,points){if(!name)return;const key=name.trim().toLowerCase(), row=rows.get(key)||{name,singles:0,doubles:0};row[event]=Math.max(row[event],points);rows.set(key,row);}
-    state.seeds.forEach(name=>add(name,'singles',0));
-    d.teams.forEach(team=>{add(team.first,'doubles',0);add(team.second,'doubles',0);});
-    counts.forEach((count,r)=>{for(let i=0;i<count;i++){const winner=state.games[offsets[r]+i].winner;if(winner)add(winner,'singles',singlesPoints[r+1]);}});
-    doubleCounts.forEach((count,r)=>{for(let i=0;i<count;i++){const winner=d.games[doubleOffsets[r]+i].winner;if(winner!=='' && d.teams[Number(winner)]){const team=d.teams[Number(winner)];add(team.first,'doubles',doublesPoints[r+1]);add(team.second,'doubles',doublesPoints[r+1]);}}});
-    return [...rows.values()].map(row=>({...row,total:row.singles+row.doubles})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
+    function rowFor(name){if(!name)return null;const key=name.trim().toLowerCase(),row=rows.get(key)||{name,singles:0,doubles:0,singlesBonus:0,doublesBonus:0};rows.set(key,row);return row;}
+    function placement(name,event,points){const row=rowFor(name);if(row)row[event]=Math.max(row[event],points);}
+    function bonus(name,event,points){const row=rowFor(name);if(row)row[event+'Bonus']+=points;}
+    state.seeds.forEach(name=>placement(name,'singles',singlesPoints[0]));
+    d.teams.forEach(team=>{placement(team.first,'doubles',doublesPoints[0]);placement(team.second,'doubles',doublesPoints[0]);});
+    counts.forEach((count,r)=>{for(let i=0;i<count;i++){
+      const game=state.games[offsets[r]+i];if(!game.winner)continue;
+      placement(game.winner,'singles',singlesPoints[r+1]);
+      if(r<4 && Number.isFinite(game.scoreA) && Number.isFinite(game.scoreB))bonus(game.winner,'singles',Math.abs(game.scoreA-game.scoreB));
+    }});
+    doubleCounts.forEach((count,r)=>{for(let i=0;i<count;i++){
+      const game=d.games[doubleOffsets[r]+i], team=game.winner!==''?d.teams[Number(game.winner)]:null;if(!team)continue;
+      for(const name of [team.first,team.second]){placement(name,'doubles',doublesPoints[r+1]);if(r<3 && Number.isFinite(game.scoreA) && Number.isFinite(game.scoreB))bonus(name,'doubles',Math.abs(game.scoreA-game.scoreB));}
+    }});
+    return [...rows.values()].map(row=>({...row,total:row.singles+row.doubles+row.singlesBonus+row.doublesBonus})).sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name));
   }
-  return {empty,players,setSeeds,setResult,counts,offsets,upgrade,teamName,doublePlayers,setTeam,setDoubleResult,doubleCounts,doubleOffsets,leaderboard,singlesPoints,doublesPoints};
+  return {empty,players,setSeeds,setResult,counts,offsets,upgrade,teamName,doublePlayers,setTeam,setDoubleResult,doubleCounts,doubleOffsets,leaderboard,singlesPoints,doublesPoints,clearResult};
 });
