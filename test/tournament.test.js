@@ -79,3 +79,31 @@ test('removing an entrant or team clears downstream results and recalculates poi
  s=t.setSeeds(s,['','B',...Array(30).fill('')]);assert.equal(s.games[0].winner,'');assert.ok(!t.leaderboard(s).some(x=>x.name==='A'));
  s=t.setTeam(s,0,'C','D');s=t.setTeam(s,1,'E','F');s=t.setDoubleResult(s,0,0,11,7,'0');s=t.setTeam(s,0,'','');assert.equal(s.doubles.games[0].winner,'');assert.ok(!t.leaderboard(s).some(x=>x.name==='C'));
 });
+test('confirmed singles byes advance without bonuses but wait for played matches and do not crown a champion',()=>{
+ let s=t.setSeeds(t.empty(),['A','','B','C',...Array(12).fill(''),'D',...Array(15).fill('')]);
+ const original=structuredClone(s);s=t.applyByes(s);
+ assert.deepEqual(original.games,t.setSeeds(t.empty(),original.seeds).games);
+ assert.equal(s.games[0].winner,'A');assert.equal(s.games[0].bye,true);
+ assert.equal(s.games[1].winner,'');assert.equal(s.games[1].bye,undefined);
+ assert.equal(s.games[16].winner,'');assert.equal(s.games[30].winner,'');
+ assert.equal(t.leaderboard(s).find(p=>p.name==='A').singlesBonus,0);
+ s=t.setResult(s,0,1,11,7,'B');assert.deepEqual(t.players(s,1,0),['A','B']);
+ s=t.setResult(s,1,0,11,8,'A');assert.equal(t.leaderboard(s).find(p=>p.name==='A').singlesBonus,3);
+ s=t.setResult(s,0,1,3,11,'C');assert.deepEqual(t.players(s,1,0),['A','C']);assert.equal(s.games[16].winner,'');
+ assert.equal(t.leaderboard(s).find(p=>p.name==='A').singlesBonus,0);
+ let seeds=s.seeds.slice();seeds[1]='E';s=t.setSeeds(s,seeds);assert.equal(s.games[0].winner,'');assert.equal(s.games[0].bye,undefined);assert.equal(s.games[16].winner,'');
+});
+test('doubles byes advance actual teams, not unresolved matches or a final, with no score bonuses',()=>{
+ let s=t.setTeam(t.empty(),0,'A','B');s=t.setTeam(s,2,'C','D');s=t.setTeam(s,3,'E','F');s=t.setTeam(s,8,'G','H');
+ s=t.applyByes(s,true);assert.equal(s.doubles.games[0].winner,'0');assert.equal(s.doubles.games[0].bye,true);assert.equal(s.doubles.games[8].winner,'');assert.equal(s.doubles.games[14].winner,'');
+ s=t.setDoubleResult(s,0,1,11,7,'2');assert.deepEqual(t.doublePlayers(s,1,0),['0','2']);
+ assert.equal(t.leaderboard(s).find(p=>p.name==='A').doublesBonus,0);
+ s=t.setDoubleResult(s,1,0,11,5,'0');assert.equal(t.leaderboard(s).find(p=>p.name==='B').doublesBonus,6);
+ s=t.setTeam(s,1,'I','J');assert.equal(s.doubles.games[0].winner,'');assert.equal(s.doubles.games[8].winner,'');assert.equal(t.leaderboard(s).find(p=>p.name==='A').doublesBonus,0);
+});
+test('breakdown reports each win bonus and bye, matches placement bonus totals, ignores final margin',()=>{
+ let s=t.setSeeds(t.empty(),['Alice','','B','C',...Array(28).fill('')]);s=t.applyByes(s);s=t.setResult(s,0,1,11,7,'B');s=t.setResult(s,1,0,11,3,'Alice');
+ const lines=t.matchBreakdown(s,'ALICE');assert.ok(lines.some(l=>l.bye&&l.points===0));assert.ok(lines.some(l=>l.round==='Round of 16'&&l.points===8&&l.score==='11–3'));
+ assert.equal(lines.reduce((n,l)=>n+l.points,0),t.leaderboard(s).find(p=>p.name==='Alice').singlesBonus);
+ s=t.empty();s.seeds[0]='Alice';s.seeds[1]='B';s.games[28]={winner:'Alice',scoreA:11,scoreB:9};s.games[29]={winner:'B',scoreA:11,scoreB:9};s=t.setResult(s,4,0,21,5,'Alice');assert.equal(t.matchBreakdown(s,'Alice').find(l=>l.round==='Final').points,0);
+});

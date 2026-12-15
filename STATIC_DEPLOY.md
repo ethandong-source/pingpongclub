@@ -67,3 +67,11 @@ are added for each non-final victory; both doubles partners receive the bonus.
 Finals are played to 21; all other matches are played to 11, winning by two.
 Existing tournament results remain stored and the leaderboard recalculates from
 them. Tournament scores never update club Elo.
+
+After registration is complete, editors can use **Apply byes** separately for
+singles and doubles. Empty first-round slots are treated as byes, while an
+unplayed match with two entrants remains pending. Bye advances can affect round
+placement points but do not create a score or margin bonus; a final never
+advances automatically. Changing entrants or results recalculates affected bye
+advances and clears invalid dependent results. Bracket data remains in the
+existing document and requires the same tournament Firestore rules as before.
